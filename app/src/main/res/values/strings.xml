@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">PageWords</string>
+
+    <!-- Books screen -->
+    <string name="books_title">My Books</string>
+    <string name="add_book">Add book</string>
+    <string name="books_empty_title">No books yet</string>
+    <string name="books_empty_hint">Tap + to add a book you are reading.</string>
+    <string name="books_long_press_hint">Tap and hold a book to rename or delete it.</string>
+    <string name="book_added_on">Added on %1$s</string>
+    <string name="book_long_press_action">Rename or delete book</string>
+
+    <!-- Book name dialog (create / rename) -->
+    <string name="dialog_create_title">New book</string>
+    <string name="dialog_rename_title">Rename book</string>
+    <string name="dialog_add_confirm">Add</string>
+    <string name="dialog_rename_confirm">Save</string>
+    <string name="dialog_cancel">Cancel</string>
+    <string name="dialog_book_name_label">Book name</string>
+
+    <!-- Book actions dialog -->
+    <string name="action_rename">Rename</string>
+    <string name="action_delete">Delete</string>
+
+    <!-- Delete confirmation dialog -->
+    <string name="dialog_delete_title">Delete book?</string>
+    <string name="dialog_delete_message">Delete \"%1$s\"? All saved words in this book will also be deleted. This cannot be undone.</string>
+    <string name="dialog_delete_confirm">Delete</string>
+</resources>
