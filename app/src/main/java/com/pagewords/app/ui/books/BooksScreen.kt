@@ -27,6 +27,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -70,6 +71,8 @@ private enum class BookDialog { NONE, CREATE, ACTIONS, RENAME, DELETE }
 @Composable
 fun BooksScreen(
     onScanClick: () -> Unit,
+    onBookClick: (Long) -> Unit,
+    onAboutClick: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: BooksViewModel = viewModel(factory = BooksViewModel.Factory),
 ) {
@@ -91,19 +94,23 @@ fun BooksScreen(
             TopAppBar(
                 title = { Text(stringResource(R.string.books_title)) },
                 actions = {
-                    TextButton(onClick = onScanClick) {
+                    IconButton(onClick = onScanClick) {
                         Icon(
                             painter = painterResource(R.drawable.ic_camera),
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp),
+                            contentDescription = stringResource(R.string.scan_page),
                         )
-                        Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.scan_page))
+                    }
+                    IconButton(onClick = onAboutClick) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_info),
+                            contentDescription = stringResource(R.string.about_title_short),
+                        )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,
                     titleContentColor = MaterialTheme.colorScheme.onBackground,
+                    actionIconContentColor = MaterialTheme.colorScheme.onBackground,
                 ),
             )
         },
@@ -134,6 +141,7 @@ fun BooksScreen(
 
             else -> BookList(
                 books = uiState.books,
+                onBookClick = { book -> onBookClick(book.id) },
                 onBookLongPress = { book ->
                     selectedBookId = book.id
                     dialog = BookDialog.ACTIONS
@@ -237,6 +245,7 @@ private fun EmptyState(modifier: Modifier = Modifier) {
 @Composable
 private fun BookList(
     books: List<Book>,
+    onBookClick: (Book) -> Unit,
     onBookLongPress: (Book) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -257,6 +266,7 @@ private fun BookList(
         items(items = books, key = { it.id }) { book ->
             BookCard(
                 book = book,
+                onClick = { onBookClick(book) },
                 onLongPress = { onBookLongPress(book) },
             )
         }
@@ -267,6 +277,7 @@ private fun BookList(
 @Composable
 private fun BookCard(
     book: Book,
+    onClick: () -> Unit,
     onLongPress: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -278,9 +289,7 @@ private fun BookCard(
             .fillMaxWidth()
             .clip(shape)
             .combinedClickable(
-                onClick = {
-                    // The book word list screen is added in a later stage.
-                },
+                onClick = onClick,
                 onLongClickLabel = stringResource(R.string.book_long_press_action),
                 onLongClick = {
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
