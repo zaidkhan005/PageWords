@@ -44,9 +44,18 @@ captures/
 .idea/modules.xml
 .idea/navEditor.xml
 
-# Keystore files
-#*.jks
-#*.keystore
+# Keystore files (never commit signing keys)
+*.jks
+*.keystore
+*.p12
+*.pfx
+
+# Test photos (never commit page photos or sample images)
+/test_photos/
+/test-photos/
+/photos/
+/sample_photos/
+*.heic
 
 # External native build folder
 .externalNativeBuild/
