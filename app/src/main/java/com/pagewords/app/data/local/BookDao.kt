@@ -10,6 +10,15 @@ interface BookDao {
     @Query("SELECT * FROM books ORDER BY name COLLATE NOCASE ASC, id ASC")
     fun observeAll(): Flow<List<Book>>
 
+    @Query("SELECT * FROM books WHERE id = :id")
+    fun observeById(id: Long): Flow<Book?>
+
+    @Query("SELECT * FROM books WHERE id = :id")
+    suspend fun findById(id: Long): Book?
+
+    @Query("SELECT * FROM books ORDER BY name COLLATE NOCASE ASC, id ASC LIMIT 1")
+    suspend fun findFirst(): Book?
+
     @Insert
     suspend fun insert(book: Book): Long
 

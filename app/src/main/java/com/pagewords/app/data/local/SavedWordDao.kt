@@ -17,4 +17,23 @@ interface SavedWordDao {
      */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(word: SavedWord): Long
+
+    /**
+     * Replaces the context sentence of an existing word. When [pageNumber] is null
+     * the old page number is kept.
+     */
+    @Query(
+        "UPDATE saved_words SET contextSentence = :contextSentence, " +
+            "pageNumber = COALESCE(:pageNumber, pageNumber) " +
+            "WHERE bookId = :bookId AND word = :word",
+    )
+    suspend fun updateContext(
+        bookId: Long,
+        word: String,
+        contextSentence: String,
+        pageNumber: Int?,
+    )
+
+    @Query("DELETE FROM saved_words WHERE id = :id")
+    suspend fun deleteById(id: Long)
 }

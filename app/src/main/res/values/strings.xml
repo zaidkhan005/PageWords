@@ -9,7 +9,7 @@
     <string name="scan_page">Scan page</string>
     <string name="books_empty_title">No books yet</string>
     <string name="books_empty_hint">Tap + to add a book you are reading.</string>
-    <string name="books_long_press_hint">Tap and hold a book to rename or delete it.</string>
+    <string name="books_long_press_hint">Tap a book to see its words. Tap and hold to rename or delete it.</string>
     <string name="book_added_on">Added on %1$s</string>
     <string name="book_long_press_action">Rename or delete book</string>
 
@@ -67,10 +67,67 @@
         <item quantity="other">%1$d words selected</item>
     </plurals>
 
+    <!-- Save words dialog and messages -->
+    <string name="save_dialog_title">Save to %1$s</string>
+    <string name="save_page_number_label">Page number (optional)</string>
+    <string name="save_confirm">Save</string>
+    <plurals name="save_selected_count">
+        <item quantity="one">%1$d word will be saved with its meaning and context sentence.</item>
+        <item quantity="other">%1$d words will be saved with their meaning and context sentence.</item>
+    </plurals>
+    <plurals name="save_button">
+        <item quantity="one">Save %1$d word</item>
+        <item quantity="other">Save %1$d words</item>
+    </plurals>
+    <string name="save_no_book_hint">Choose a book on the Scan screen to save words.</string>
+    <string name="save_conflict_title">Already in this book</string>
+    <string name="save_conflict_message">These words are already in \"%1$s\":\n%2$s\n\nUpdate their context sentence instead?</string>
+    <string name="save_conflict_update">Update context</string>
+    <string name="save_conflict_keep">Keep existing</string>
+    <plurals name="save_saved_message">
+        <item quantity="one">Saved %1$d word to %2$s</item>
+        <item quantity="other">Saved %1$d words to %2$s</item>
+    </plurals>
+    <plurals name="save_updated_message">
+        <item quantity="one">Updated the context of %1$d word</item>
+        <item quantity="other">Updated the context of %1$d words</item>
+    </plurals>
+
     <!-- Dictionary bottom sheet -->
     <string name="dictionary_looking_up">Looking up…</string>
     <string name="dictionary_no_definition">No definition found</string>
     <string name="dictionary_base_form">Base form: %1$s</string>
     <string name="dictionary_unavailable_title">Dictionary not available</string>
     <string name="dictionary_unavailable_message">The dictionary file is missing from this build. See the README to add dictionary.db.</string>
+
+    <!-- Word list screen -->
+    <string name="word_list_title">Saved words</string>
+    <string name="word_list_search_hint">Search words</string>
+    <string name="word_list_empty_title">No words yet</string>
+    <string name="word_list_empty_hint">Scan a page, select words on the Review screen and save them to this book.</string>
+    <string name="word_list_no_results">No words match \"%1$s\".</string>
+    <string name="word_list_sort_date">Date</string>
+    <string name="word_list_sort_a_z">A-Z</string>
+    <string name="word_list_export">Export</string>
+    <string name="word_list_export_csv">Share as CSV</string>
+    <string name="word_list_export_text">Share as text</string>
+    <string name="word_list_export_failed">Could not export the word list.</string>
+    <string name="word_list_delete">Delete %1$s</string>
+    <string name="word_list_deleted">Deleted \"%1$s\"</string>
+    <string name="word_list_undo">Undo</string>
+    <string name="word_list_page">Page %1$d</string>
+    <string name="word_list_saved_on">Saved on %1$s</string>
+    <string name="word_list_no_definition">No definition found</string>
+
+    <!-- About and licenses screen -->
+    <string name="about_title">About &amp; licenses</string>
+    <string name="about_title_short">About and licenses</string>
+    <string name="about_version">Version %1$s</string>
+    <string name="about_offline">PageWords works fully offline. It has no ads, no analytics and no network permission. Your words and photos stay on this device.</string>
+    <string name="about_dictionary_title">Dictionary</string>
+    <string name="about_dictionary_wordnet">Meanings come from WordNet 3.0, Copyright 2006 by Princeton University, used under the WordNet 3.0 license below. WordNet is available from https://wordnet.princeton.edu/</string>
+    <string name="about_dictionary_wiktionary">If the dictionary file was built from Wiktionary data (kaikki.org), that text is available under the Creative Commons Attribution-ShareAlike 3.0 license.</string>
+    <string name="about_wordnet_license_title">WordNet 3.0 License</string>
+    <string name="about_libraries_title">Open-source libraries</string>
+    <string name="about_apache_license_title">Apache License 2.0</string>
 </resources>

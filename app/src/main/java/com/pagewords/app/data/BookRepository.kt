@@ -17,6 +17,13 @@ class BookRepository(
 ) {
     fun observeBooks(): Flow<List<Book>> = bookDao.observeAll()
 
+    fun observeBook(id: Long): Flow<Book?> = bookDao.observeById(id)
+
+    suspend fun getBook(id: Long): Book? = bookDao.findById(id)
+
+    /** The first book in the same order as the book list (used when no book was picked yet). */
+    suspend fun getFirstBook(): Book? = bookDao.findFirst()
+
     /** Returns the new book id, or null when the trimmed name is empty. */
     suspend fun createBook(rawName: String): Long? {
         val name = rawName.trim()
@@ -59,4 +66,17 @@ class BookRepository(
             createdAt = clock(),
         ),
     )
+
+    /** Updates the context sentence (and page number, when given) of a word already saved in the book. */
+    suspend fun updateWordContext(
+        bookId: Long,
+        word: String,
+        contextSentence: String,
+        pageNumber: Int? = null,
+    ) = savedWordDao.updateContext(bookId, word, contextSentence, pageNumber)
+
+    suspend fun deleteWord(word: SavedWord) = savedWordDao.deleteById(word.id)
+
+    /** Puts a deleted word back, with the same id, for Undo. */
+    suspend fun restoreWord(word: SavedWord): Long = savedWordDao.insert(word)
 }
