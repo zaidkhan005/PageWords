@@ -18,6 +18,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -26,16 +29,23 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,6 +67,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -69,11 +81,13 @@ import com.pagewords.app.data.dictionary.WordForms
 import com.pagewords.app.data.scan.DetectedWord
 import com.pagewords.app.data.scan.ScanFiles
 import com.pagewords.app.scan.ImageGeometry
+import kotlinx.coroutines.launch
 
 private val WordBoxColor = Color(0xFFFFB300)
 private const val MIN_SCALE = 1f
 private const val MAX_SCALE = 5f
 private val TouchPadding = 12.dp
+private const val MAX_PAGE_NUMBER_DIGITS = 5
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -92,10 +106,41 @@ fun ReviewScreen(
     )
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val wordLookup by viewModel.wordLookup.collectAsStateWithLifecycle()
+    val activeBook by viewModel.activeBook.collectAsStateWithLifecycle()
+    val saveOutcome by viewModel.saveOutcome.collectAsStateWithLifecycle()
+    val isSaving by viewModel.isSaving.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+
+    // Show a short message when a save or an update finished (no conflicts left).
+    val outcome = saveOutcome
+    LaunchedEffect(outcome) {
+        if (outcome != null && outcome.conflicts.isEmpty()) {
+            val message = when {
+                outcome.updatedCount > 0 -> context.resources.getQuantityString(
+                    R.plurals.save_updated_message,
+                    outcome.updatedCount,
+                    outcome.updatedCount,
+                )
+                outcome.savedCount > 0 -> context.resources.getQuantityString(
+                    R.plurals.save_saved_message,
+                    outcome.savedCount,
+                    outcome.savedCount,
+                    outcome.bookName,
+                )
+                else -> null
+            }
+            viewModel.dismissSaveOutcome()
+            if (message != null) {
+                scope.launch { snackbarHostState.showSnackbar(message) }
+            }
+        }
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.review_title)) },
@@ -124,13 +169,43 @@ fun ReviewScreen(
             is ReviewUiState.Ready -> ReviewContent(
                 state = state,
                 wordLookup = wordLookup,
+                activeBookName = activeBook?.name,
+                isSaving = isSaving,
                 onWordTapped = viewModel::onWordTapped,
                 onDismissWordLookup = viewModel::dismissWordLookup,
+                onSaveWords = viewModel::saveSelectedWords,
                 onRetake = onRetake,
                 onUseAnyway = viewModel::usePhotoAnyway,
                 modifier = contentModifier,
             )
         }
+    }
+
+    // Words that are already in the book: tell the reader and offer to update the context.
+    if (outcome != null && outcome.conflicts.isNotEmpty()) {
+        AlertDialog(
+            onDismissRequest = viewModel::keepExistingWords,
+            title = { Text(stringResource(R.string.save_conflict_title)) },
+            text = {
+                Text(
+                    text = stringResource(
+                        R.string.save_conflict_message,
+                        outcome.bookName,
+                        outcome.conflicts.joinToString("\n") { "• ${it.word}" },
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = viewModel::updateConflictContexts) {
+                    Text(stringResource(R.string.save_conflict_update))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::keepExistingWords) {
+                    Text(stringResource(R.string.save_conflict_keep))
+                }
+            },
+        )
     }
 }
 
@@ -180,18 +255,24 @@ private fun ErrorState(
 private fun ReviewContent(
     state: ReviewUiState.Ready,
     wordLookup: WordLookupUiState?,
+    activeBookName: String?,
+    isSaving: Boolean,
     onWordTapped: (String) -> Unit,
     onDismissWordLookup: () -> Unit,
+    onSaveWords: (Set<Int>, Int?) -> Unit,
     onRetake: () -> Unit,
     onUseAnyway: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val imageBitmap = remember(state.bitmap) { state.bitmap.asImageBitmap() }
 
-    // Selection, zoom and pan live here so they survive the blur/found panel changes.
-    var selectedIndices by remember(state.bitmap) { mutableStateOf<Set<Int>>(emptySet()) }
-    var scale by remember(state.bitmap) { mutableStateOf(1f) }
-    var offset by remember(state.bitmap) { mutableStateOf(Offset.Zero) }
+    // Selection, zoom, pan and the save dialog survive rotation and process death.
+    var selectedIndices by rememberSaveable { mutableStateOf(IntArray(0)) }
+    var scale by rememberSaveable { mutableFloatStateOf(1f) }
+    var offsetX by rememberSaveable { mutableFloatStateOf(0f) }
+    var offsetY by rememberSaveable { mutableFloatStateOf(0f) }
+    var showSaveDialog by rememberSaveable { mutableStateOf(false) }
+    var pageText by rememberSaveable { mutableStateOf("") }
     var viewSize by remember { mutableStateOf(IntSize.Zero) }
 
     // Values read inside the gesture handler must always be the latest ones.
@@ -217,8 +298,8 @@ private fun ReviewContent(
 
                     fun wordIndexAt(screenPosition: Offset): Int? {
                         val contentPosition = Offset(
-                            x = (screenPosition.x - offset.x) / scale,
-                            y = (screenPosition.y - offset.y) / scale,
+                            x = (screenPosition.x - offsetX) / scale,
+                            y = (screenPosition.y - offsetY) / scale,
                         )
                         return findWordAt(
                             position = contentPosition,
@@ -252,14 +333,18 @@ private fun ReviewContent(
                                 if (centroid.isSpecified) {
                                     val newScale = (scale * zoom).coerceIn(MIN_SCALE, MAX_SCALE)
                                     val zoomFactor = newScale / scale
-                                    val moved = centroid - (centroid - offset) * zoomFactor + pan
-                                    scale = newScale
-                                    offset = clampOffset(
+                                    val currentOffset = Offset(offsetX, offsetY)
+                                    val moved =
+                                        centroid - (centroid - currentOffset) * zoomFactor + pan
+                                    val clamped = clampOffset(
                                         offset = moved,
                                         scale = newScale,
                                         width = viewSize.width.toFloat(),
                                         height = viewSize.height.toFloat(),
                                     )
+                                    scale = newScale
+                                    offsetX = clamped.x
+                                    offsetY = clamped.y
                                 }
                                 transforming = true
                                 selecting = false
@@ -281,9 +366,9 @@ private fun ReviewContent(
                                         if (current != null && current != lastRangeEnd) {
                                             lastRangeEnd = current
                                             selectedIndices = if (anchor <= current) {
-                                                (anchor..current).toSet()
+                                                IntArray(current - anchor + 1) { anchor + it }
                                             } else {
-                                                (current..anchor).toSet()
+                                                IntArray(anchor - current + 1) { current + it }
                                             }
                                         }
                                     }
@@ -297,7 +382,7 @@ private fun ReviewContent(
                             val index = wordIndexAt(downPosition)
                             if (index != null) {
                                 selectedIndices = if (index in selectedIndices) {
-                                    selectedIndices - index
+                                    selectedIndices.filter { it != index }.toIntArray()
                                 } else {
                                     selectedIndices + index
                                 }
@@ -313,8 +398,8 @@ private fun ReviewContent(
                     .graphicsLayer {
                         scaleX = scale
                         scaleY = scale
-                        translationX = offset.x
-                        translationY = offset.y
+                        translationX = offsetX
+                        translationY = offsetY
                         transformOrigin = TransformOrigin(0f, 0f)
                     },
             ) {
@@ -384,9 +469,26 @@ private fun ReviewContent(
             else -> WordsFoundPanel(
                 wordCount = state.words.size,
                 selectedCount = selectedIndices.size,
+                activeBookName = activeBookName,
+                isSaving = isSaving,
+                onSaveClick = { showSaveDialog = true },
                 onRetake = onRetake,
             )
         }
+    }
+
+    if (showSaveDialog && activeBookName != null) {
+        SaveDialog(
+            bookName = activeBookName,
+            selectedCount = selectedIndices.size,
+            pageText = pageText,
+            onPageTextChange = { pageText = it },
+            onConfirm = {
+                showSaveDialog = false
+                onSaveWords(selectedIndices.toSet(), pageText.trim().toIntOrNull())
+            },
+            onDismiss = { showSaveDialog = false },
+        )
     }
 
     if (wordLookup != null) {
@@ -447,6 +549,65 @@ private fun clampOffset(offset: Offset, scale: Float, width: Float, height: Floa
     return Offset(
         x = offset.x.coerceIn(minX, 0f),
         y = offset.y.coerceIn(minY, 0f),
+    )
+}
+
+@Composable
+private fun SaveDialog(
+    bookName: String,
+    selectedCount: Int,
+    pageText: String,
+    onPageTextChange: (String) -> Unit,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = stringResource(R.string.save_dialog_title, bookName),
+                maxLines = 2,
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = pluralStringResource(
+                        R.plurals.save_selected_count,
+                        selectedCount,
+                        selectedCount,
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedTextField(
+                    value = pageText,
+                    onValueChange = { newValue ->
+                        if (newValue.length <= MAX_PAGE_NUMBER_DIGITS && newValue.all { it.isDigit() }) {
+                            onPageTextChange(newValue)
+                        }
+                    },
+                    label = { Text(stringResource(R.string.save_page_number_label)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Number,
+                        imeAction = ImeAction.Done,
+                    ),
+                    keyboardActions = KeyboardActions(onDone = { onConfirm() }),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(stringResource(R.string.save_confirm))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.dialog_cancel))
+            }
+        },
     )
 }
 
@@ -602,37 +763,68 @@ private fun PromptPanel(
 private fun WordsFoundPanel(
     wordCount: Int,
     selectedCount: Int,
+    activeBookName: String?,
+    isSaving: Boolean,
+    onSaveClick: () -> Unit,
     onRetake: () -> Unit,
 ) {
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(bottom = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = if (selectedCount > 0) {
-                    pluralStringResource(
-                        R.plurals.review_selected_count,
-                        selectedCount,
-                        selectedCount,
-                    )
-                } else {
-                    pluralStringResource(R.plurals.review_words_found, wordCount, wordCount)
-                },
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-            Text(
-                text = stringResource(R.string.review_select_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = if (selectedCount > 0) {
+                        pluralStringResource(
+                            R.plurals.review_selected_count,
+                            selectedCount,
+                            selectedCount,
+                        )
+                    } else {
+                        pluralStringResource(R.plurals.review_words_found, wordCount, wordCount)
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+                Text(
+                    text = stringResource(R.string.review_select_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            TextButton(onClick = onRetake) {
+                Text(stringResource(R.string.review_retake))
+            }
         }
-        TextButton(onClick = onRetake) {
-            Text(stringResource(R.string.review_retake))
+        if (selectedCount > 0) {
+            if (activeBookName != null) {
+                Button(
+                    onClick = onSaveClick,
+                    enabled = !isSaving,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        pluralStringResource(
+                            R.plurals.save_button,
+                            selectedCount,
+                            selectedCount,
+                        ),
+                    )
+                }
+            } else {
+                Text(
+                    text = stringResource(R.string.save_no_book_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
         }
     }
 }
