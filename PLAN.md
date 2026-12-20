@@ -17,8 +17,9 @@ PageWords is an Android app for people who read physical books. The reader photo
 - **Book screen** (later): word list of one book.
 - **Capture flow**: CameraX preview, take a photo or import from the gallery, run ML Kit
   text recognition, blur check, review screen with a box around every detected word.
-- **Highlight/underline detection** (later): use text line positions to find underlined
-  words, and page color/brightness to find highlighted words.
+- **Highlight/underline detection**: use text word boxes to find underlined words
+  (dark horizontal line below the box) and page color to find highlighted words
+  (chroma compared with the estimated paper color).
 - **Dictionary lookup**: read-only Room database copied from `assets/dictionary.db`
   (built by `build_dictionary.py` from WordNet or kaikki.org Wiktionary). Exact match,
   then lemma table, then suffix fallback. Shows part of speech, top 3 definitions and
@@ -77,13 +78,16 @@ Each stage stops and gives the owner a list of things to test.
    screen with open-source licenses and WordNet attribution. Private GitHub repo
    `PageWords` created. Highlight/underline detection is still not built: selected
    words are all words the reader taps or drags over.
-5. **Stage 6 — Review**: highlighted word detection, polish, release build check.
+5. **Stage 6 — Highlight and underline detection** (started, branch `step-6-highlights`):
+   pure Kotlin `MarkDetector` and `PaperStats` find highlighted and underlined words
+   on the Review screen from the page pixels. Detected words start selected, marked
+   with a purple outline (highlight) or blue line (underline), and can still be
+   changed by tap or drag. Unit tests cover the detector. Polish and release build
+   check are still open.
 
 ## Not yet built
 
-- No highlight/underline detection yet. The Review screen draws a box around every
-  word, and the reader selects the words to save.
+- Threshold tuning for highlight/underline detection after tests on real photos.
+- Stage 6 polish and release build check.
 - No home-screen widget, no cloud sync (by rule: fully offline).
 - `dictionary.db` is not in git; see README to build it.
-- Tapping a book on the Books screen still does nothing. The Scan screen opens from
-  the "Scan page" button in the Books top bar.
