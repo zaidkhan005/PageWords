@@ -16,8 +16,14 @@ The app works fully offline.
   dictionary database, offline lookup with lemma table and suffix fallback, Review
   screen tap/drag selection, pinch-zoom and pan, meanings in a bottom sheet, unit
   tests for the lookup logic.
-- Later stages: highlighted word detection and the book word list.
-  See [PLAN.md](PLAN.md).
+- Stage 4-5 (branch `step-4-5-final`): save selected words to the active book
+  (meaning, part of speech, context sentence from the OCR line, optional page
+  number, conflict handling), per-book word list (search, delete with undo, sort by
+  date or A-Z), CSV and plain text export shared with the share sheet, Review state
+  kept across process death, About & licenses screen with WordNet attribution.
+- Later: highlighted/underlined word detection (see [PLAN.md](PLAN.md)).
+
+GitHub repository (private): https://github.com/zaidkhan005/PageWords
 
 ## Rules
 
@@ -132,6 +138,30 @@ After building, run `./gradlew assembleDebug` again so the new asset goes into
 the APK. If `dictionary.db` is missing, the app still works; tapping a word shows
 "Dictionary not available".
 
+## Saving, word list and export
+
+- On the Review screen, tap or drag to select words, then tap **Save**. The words go
+  to the book picked on the Scan screen (the first book is used when none was picked).
+  Each word stores its meaning, part of speech, a context sentence built from the OCR
+  line around the word, and an optional page number.
+- Words that are not in the dictionary are saved with no meaning (shown as
+  "No definition found"). If a word is already in the book, the app lists it and
+  offers to update its context sentence and page number instead.
+- Tap a book on the Books screen to open its word list. Search by word, meaning or
+  context; sort by date or A-Z; delete a word and undo.
+- **Export** in the word list top bar writes `cacheDir/exports/<book>_words.csv` or
+  `.txt` and opens the Android share sheet through a FileProvider. No storage
+  permission is needed.
+- The Review screen keeps the selection, zoom, page number and open meaning sheet
+  across process death (saved instance state + SavedStateHandle).
+- **About & licenses** (info icon on the Books screen) lists the open-source
+  libraries and shows the WordNet 3.0 license and dictionary attribution.
+
+## Never commit
+
+`dictionary.db`, keystores (`*.jks`, `*.keystore`), `local.properties` and test
+photos are ignored in `.gitignore`.
+
 ## Project layout
 
 - `app/src/main/java/com/pagewords/app/data/local/`: Room entities, DAOs, database
@@ -141,7 +171,10 @@ the APK. If `dictionary.db` is missing, the app still works; tapping a word show
 - `app/src/main/java/com/pagewords/app/ui/books/`: Books screen and ViewModel
 - `app/src/main/java/com/pagewords/app/ui/scan/`: Scan screen and ViewModel
 - `app/src/main/java/com/pagewords/app/data/dictionary/`: read-only Room dictionary database, repository, lookup and stemming logic
-- `app/src/main/java/com/pagewords/app/ui/review/`: Review screen (zoom, pan, tap/drag selection, meaning sheet) and ViewModel
+- `app/src/main/java/com/pagewords/app/data/export/`: CSV and text export, share sheet helper
+- `app/src/main/java/com/pagewords/app/ui/review/`: Review screen (zoom, pan, tap/drag selection, meaning sheet, save to book) and ViewModel
+- `app/src/main/java/com/pagewords/app/ui/words/`: per-book word list (search, sort, delete with undo, export)
+- `app/src/main/java/com/pagewords/app/ui/about/`: About & licenses screen, license texts
 - `app/src/test/java/com/pagewords/app/scan/`: unit tests for blur score and coordinate mapping
 - `app/src/test/java/com/pagewords/app/dictionary/`: unit tests for word cleaning, suffix rules and lookup order
 - `build_dictionary.py`: builds `dictionary.db` from WordNet or kaikki.org Wiktionary

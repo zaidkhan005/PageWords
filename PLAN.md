@@ -68,17 +68,22 @@ Each stage stops and gives the owner a list of things to test.
    screen: tap to toggle a word, drag to select a range, pinch-zoom and pan, bottom
    sheet with top 3 meanings in a part of speech and example. Unit tests for the
    lemma and stemming logic. Missing dictionary.db shows a clear message.
-4. **Stage 4 — Highlight/underline detection**: use the ML Kit word boxes to find
-   marked words and their sentences.
-5. **Stage 5 — Book word list**: save a found word to the current book, view saved
-   words per book, optional page number.
-6. **Stage 6 — Review**: error states, polish, release build check.
+4. **Stage 4-5 — Save, word list, export, About** (done, branch `step-4-5-final`):
+   save selected words to the active book with meaning, part of speech, context
+   sentence and optional page number; words not in the dictionary can still be
+   saved; existing words offer a context update. Word list per book (search, delete
+   with undo, sort by date or A-Z). CSV and text export to the cache dir, shared
+   through a FileProvider. Review state kept across process death. About & licenses
+   screen with open-source licenses and WordNet attribution. Private GitHub repo
+   `PageWords` created. Highlight/underline detection is still not built: selected
+   words are all words the reader taps or drags over.
+5. **Stage 6 — Review**: highlighted word detection, polish, release build check.
 
 ## Not yet built
 
-- No highlight/underline detection yet. Stage 2 draws a box around every word.
-- No saved words on the review screen yet (Stage 5): selected words are kept only
-  while the Review screen is open.
-- No book detail screen yet. `dictionary.db` is not in git; see README to build it.
+- No highlight/underline detection yet. The Review screen draws a box around every
+  word, and the reader selects the words to save.
+- No home-screen widget, no cloud sync (by rule: fully offline).
+- `dictionary.db` is not in git; see README to build it.
 - Tapping a book on the Books screen still does nothing. The Scan screen opens from
   the "Scan page" button in the Books top bar.
