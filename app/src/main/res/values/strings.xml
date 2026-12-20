@@ -57,9 +57,20 @@
     <string name="review_use_anyway">Use this photo anyway</string>
     <string name="review_no_text_title">No text found</string>
     <string name="review_no_text_message">Make sure the whole page is in the frame and the text is clear.</string>
-    <string name="review_boxes_hint">The boxes mark the detected words.</string>
+    <string name="review_select_hint">Tap a word for its meaning. Drag to select. Pinch to zoom.</string>
     <plurals name="review_words_found">
         <item quantity="one">%1$d word found</item>
         <item quantity="other">%1$d words found</item>
     </plurals>
+    <plurals name="review_selected_count">
+        <item quantity="one">%1$d word selected</item>
+        <item quantity="other">%1$d words selected</item>
+    </plurals>
+
+    <!-- Dictionary bottom sheet -->
+    <string name="dictionary_looking_up">Looking up…</string>
+    <string name="dictionary_no_definition">No definition found</string>
+    <string name="dictionary_base_form">Base form: %1$s</string>
+    <string name="dictionary_unavailable_title">Dictionary not available</string>
+    <string name="dictionary_unavailable_message">The dictionary file is missing from this build. See the README to add dictionary.db.</string>
 </resources>

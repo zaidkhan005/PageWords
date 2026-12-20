@@ -19,7 +19,10 @@ PageWords is an Android app for people who read physical books. The reader photo
   text recognition, blur check, review screen with a box around every detected word.
 - **Highlight/underline detection** (later): use text line positions to find underlined
   words, and page color/brightness to find highlighted words.
-- **Dictionary lookup** (later): read-only SQLite database in `assets/dictionary.db`.
+- **Dictionary lookup**: read-only Room database copied from `assets/dictionary.db`
+  (built by `build_dictionary.py` from WordNet or kaikki.org Wiktionary). Exact match,
+  then lemma table, then suffix fallback. Shows part of speech, top 3 definitions and
+  an example in a bottom sheet.
 - **ViewModel + repository**: UI talks to ViewModels, ViewModels talk to
   `BookRepository`, the repository uses Room.
 
@@ -58,10 +61,15 @@ Each stage stops and gives the owner a list of things to test.
    screen shows the photo with a box around every detected word. Blur check (variance
    of Laplacian) and "No text found" each show a Retake prompt. Unit tests cover the
    blur score and coordinate mapping. No highlight/underline detection yet.
-3. **Stage 3 — Highlight/underline detection**: use the ML Kit word boxes to find
+3. **Stage 3 — Offline dictionary** (done): `build_dictionary.py` (WordNet via nltk,
+   or `--wiktionary` for kaikki.org JSONL), read-only Room database opened with
+   createFromAsset, DictionaryRepository with lowercase/punctuation strip, exact
+   match, lemma table and suffix fallback (-s, -es, -ies, -ed, -ing, -ly). Review
+   screen: tap to toggle a word, drag to select a range, pinch-zoom and pan, bottom
+   sheet with top 3 meanings in a part of speech and example. Unit tests for the
+   lemma and stemming logic. Missing dictionary.db shows a clear message.
+4. **Stage 4 — Highlight/underline detection**: use the ML Kit word boxes to find
    marked words and their sentences.
-4. **Stage 4 — Offline dictionary**: add `dictionary.db`, look up words, show meaning
-   and part of speech.
 5. **Stage 5 — Book word list**: save a found word to the current book, view saved
    words per book, optional page number.
 6. **Stage 6 — Review**: error states, polish, release build check.
@@ -69,7 +77,8 @@ Each stage stops and gives the owner a list of things to test.
 ## Not yet built
 
 - No highlight/underline detection yet. Stage 2 draws a box around every word.
-- No saved words on the review screen yet (Stage 5).
-- No book detail screen, no dictionary lookup yet.
+- No saved words on the review screen yet (Stage 5): selected words are kept only
+  while the Review screen is open.
+- No book detail screen yet. `dictionary.db` is not in git; see README to build it.
 - Tapping a book on the Books screen still does nothing. The Scan screen opens from
   the "Scan page" button in the Books top bar.

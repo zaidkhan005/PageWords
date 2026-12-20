@@ -3,6 +3,11 @@ package com.pagewords.app.ui.review
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,13 +18,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -28,29 +33,47 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pagewords.app.R
+import com.pagewords.app.data.dictionary.DictionarySense
+import com.pagewords.app.data.dictionary.LookupResult
+import com.pagewords.app.data.dictionary.WordForms
+import com.pagewords.app.data.scan.DetectedWord
 import com.pagewords.app.data.scan.ScanFiles
 import com.pagewords.app.scan.ImageGeometry
 
 private val WordBoxColor = Color(0xFFFFB300)
+private const val MIN_SCALE = 1f
+private const val MAX_SCALE = 5f
+private val TouchPadding = 12.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -68,6 +91,7 @@ fun ReviewScreen(
         factory = ReviewViewModel.factory(imagePath),
     )
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val wordLookup by viewModel.wordLookup.collectAsStateWithLifecycle()
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -99,6 +123,9 @@ fun ReviewScreen(
             ReviewUiState.Error -> ErrorState(onRetake = onRetake, modifier = contentModifier)
             is ReviewUiState.Ready -> ReviewContent(
                 state = state,
+                wordLookup = wordLookup,
+                onWordTapped = viewModel::onWordTapped,
+                onDismissWordLookup = viewModel::dismissWordLookup,
                 onRetake = onRetake,
                 onUseAnyway = viewModel::usePhotoAnyway,
                 modifier = contentModifier,
@@ -148,14 +175,30 @@ private fun ErrorState(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ReviewContent(
     state: ReviewUiState.Ready,
+    wordLookup: WordLookupUiState?,
+    onWordTapped: (String) -> Unit,
+    onDismissWordLookup: () -> Unit,
     onRetake: () -> Unit,
     onUseAnyway: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val imageBitmap = remember(state.bitmap) { state.bitmap.asImageBitmap() }
+
+    // Selection, zoom and pan live here so they survive the blur/found panel changes.
+    var selectedIndices by remember(state.bitmap) { mutableStateOf<Set<Int>>(emptySet()) }
+    var scale by remember(state.bitmap) { mutableStateOf(1f) }
+    var offset by remember(state.bitmap) { mutableStateOf(Offset.Zero) }
+    var viewSize by remember { mutableStateOf(IntSize.Zero) }
+
+    // Values read inside the gesture handler must always be the latest ones.
+    val words by rememberUpdatedState(state.words)
+    val bitmapWidth by rememberUpdatedState(state.bitmap.width)
+    val bitmapHeight by rememberUpdatedState(state.bitmap.height)
+    val currentOnWordTapped by rememberUpdatedState(onWordTapped)
 
     Column(
         modifier = modifier.padding(horizontal = 16.dp),
@@ -166,34 +209,157 @@ private fun ReviewContent(
                 .fillMaxWidth()
                 .padding(vertical = 8.dp)
                 .clip(MaterialTheme.shapes.medium)
-                .background(MaterialTheme.colorScheme.surfaceContainerLowest),
+                .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+                .onSizeChanged { viewSize = it }
+                .pointerInput(Unit) {
+                    // 12 dp padding around each word box makes small words easier to tap.
+                    val touchPaddingPx = TouchPadding.toPx()
+
+                    fun wordIndexAt(screenPosition: Offset): Int? {
+                        val contentPosition = Offset(
+                            x = (screenPosition.x - offset.x) / scale,
+                            y = (screenPosition.y - offset.y) / scale,
+                        )
+                        return findWordAt(
+                            position = contentPosition,
+                            words = words,
+                            bitmapWidth = bitmapWidth,
+                            bitmapHeight = bitmapHeight,
+                            viewWidth = viewSize.width.toFloat(),
+                            viewHeight = viewSize.height.toFloat(),
+                            paddingPx = touchPaddingPx / scale,
+                        )
+                    }
+
+                    awaitEachGesture {
+                        val firstDown = awaitFirstDown(requireUnconsumed = false)
+                        val downPosition = firstDown.position
+                        var transforming = false
+                        var selecting = false
+                        var anchorIndex: Int? = null
+                        var lastRangeEnd: Int? = null
+
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val pressed = event.changes.filter { it.pressed }
+                            if (pressed.isEmpty()) break
+
+                            if (pressed.size >= 2) {
+                                // Two fingers: pinch to zoom and pan around the centroid.
+                                val zoom = event.calculateZoom()
+                                val pan = event.calculatePan()
+                                val centroid = event.calculateCentroid(useCurrent = true)
+                                if (centroid.isSpecified) {
+                                    val newScale = (scale * zoom).coerceIn(MIN_SCALE, MAX_SCALE)
+                                    val zoomFactor = newScale / scale
+                                    val moved = centroid - (centroid - offset) * zoomFactor + pan
+                                    scale = newScale
+                                    offset = clampOffset(
+                                        offset = moved,
+                                        scale = newScale,
+                                        width = viewSize.width.toFloat(),
+                                        height = viewSize.height.toFloat(),
+                                    )
+                                }
+                                transforming = true
+                                selecting = false
+                                event.changes.forEach { if (it.positionChanged()) it.consume() }
+                            } else if (!transforming) {
+                                // One finger: a tap selects a word, a drag selects a range.
+                                val change = pressed.first()
+                                if (!selecting &&
+                                    (change.position - downPosition).getDistance() > viewConfiguration.touchSlop
+                                ) {
+                                    selecting = true
+                                    anchorIndex = wordIndexAt(downPosition)
+                                    lastRangeEnd = null
+                                }
+                                if (selecting) {
+                                    val anchor = anchorIndex
+                                    if (anchor != null) {
+                                        val current = wordIndexAt(change.position)
+                                        if (current != null && current != lastRangeEnd) {
+                                            lastRangeEnd = current
+                                            selectedIndices = if (anchor <= current) {
+                                                (anchor..current).toSet()
+                                            } else {
+                                                (current..anchor).toSet()
+                                            }
+                                        }
+                                    }
+                                    change.consume()
+                                }
+                            }
+                        }
+
+                        if (!transforming && !selecting) {
+                            // A tap (no drag, no pinch).
+                            val index = wordIndexAt(downPosition)
+                            if (index != null) {
+                                selectedIndices = if (index in selectedIndices) {
+                                    selectedIndices - index
+                                } else {
+                                    selectedIndices + index
+                                }
+                                currentOnWordTapped(words[index].text)
+                            }
+                        }
+                    }
+                },
         ) {
-            Image(
-                bitmap = imageBitmap,
-                contentDescription = stringResource(R.string.review_photo_description),
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxSize(),
-            )
-            // The image is drawn with ContentScale.Fit in this same box, so
-            // mapBoxToView gives the exact place of each word on the screen.
-            Canvas(modifier = Modifier.matchParentSize()) {
-                val strokeWidth = 2.dp.toPx()
-                val bitmapWidth = state.bitmap.width
-                val bitmapHeight = state.bitmap.height
-                state.words.forEach { word ->
-                    val viewBox = ImageGeometry.mapBoxToView(
-                        box = word.box,
-                        bitmapWidth = bitmapWidth,
-                        bitmapHeight = bitmapHeight,
-                        viewWidth = size.width,
-                        viewHeight = size.height,
-                    )
-                    drawRect(
-                        color = WordBoxColor,
-                        topLeft = Offset(viewBox.left, viewBox.top),
-                        size = Size(viewBox.width, viewBox.height),
-                        style = Stroke(width = strokeWidth),
-                    )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                        translationX = offset.x
+                        translationY = offset.y
+                        transformOrigin = TransformOrigin(0f, 0f)
+                    },
+            ) {
+                Image(
+                    bitmap = imageBitmap,
+                    contentDescription = stringResource(R.string.review_photo_description),
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                // The image is drawn with ContentScale.Fit in this same box, so
+                // mapBoxToView gives the exact place of each word before zoom/pan.
+                Canvas(modifier = Modifier.matchParentSize()) {
+                    val strokeWidth = 2.dp.toPx()
+                    val selectedStrokeWidth = 3.dp.toPx()
+                    words.forEachIndexed { index, word ->
+                        val viewBox = ImageGeometry.mapBoxToView(
+                            box = word.box,
+                            bitmapWidth = bitmapWidth,
+                            bitmapHeight = bitmapHeight,
+                            viewWidth = size.width,
+                            viewHeight = size.height,
+                        )
+                        val topLeft = Offset(viewBox.left, viewBox.top)
+                        val boxSize = Size(viewBox.width, viewBox.height)
+                        if (index in selectedIndices) {
+                            drawRect(
+                                color = WordBoxColor.copy(alpha = 0.35f),
+                                topLeft = topLeft,
+                                size = boxSize,
+                            )
+                            drawRect(
+                                color = WordBoxColor,
+                                topLeft = topLeft,
+                                size = boxSize,
+                                style = Stroke(width = selectedStrokeWidth),
+                            )
+                        } else {
+                            drawRect(
+                                color = WordBoxColor,
+                                topLeft = topLeft,
+                                size = boxSize,
+                                style = Stroke(width = strokeWidth),
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -217,7 +383,161 @@ private fun ReviewContent(
 
             else -> WordsFoundPanel(
                 wordCount = state.words.size,
+                selectedCount = selectedIndices.size,
                 onRetake = onRetake,
+            )
+        }
+    }
+
+    if (wordLookup != null) {
+        ModalBottomSheet(
+            onDismissRequest = onDismissWordLookup,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        ) {
+            WordLookupSheet(
+                state = wordLookup,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 24.dp, end = 24.dp, bottom = 28.dp),
+            )
+        }
+    }
+}
+
+/** Index of the word under [position] (in untransformed view pixels), or null. */
+private fun findWordAt(
+    position: Offset,
+    words: List<DetectedWord>,
+    bitmapWidth: Int,
+    bitmapHeight: Int,
+    viewWidth: Float,
+    viewHeight: Float,
+    paddingPx: Float,
+): Int? {
+    var bestIndex: Int? = null
+    var bestArea = Float.MAX_VALUE
+    words.forEachIndexed { index, word ->
+        val box = ImageGeometry.mapBoxToView(
+            box = word.box,
+            bitmapWidth = bitmapWidth,
+            bitmapHeight = bitmapHeight,
+            viewWidth = viewWidth,
+            viewHeight = viewHeight,
+        )
+        val inside = position.x >= box.left - paddingPx &&
+            position.x <= box.right + paddingPx &&
+            position.y >= box.top - paddingPx &&
+            position.y <= box.bottom + paddingPx
+        if (inside) {
+            // When padded boxes overlap, pick the smallest word (most specific).
+            val area = (box.width + 2 * paddingPx) * (box.height + 2 * paddingPx)
+            if (area < bestArea) {
+                bestArea = area
+                bestIndex = index
+            }
+        }
+    }
+    return bestIndex
+}
+
+/** Keeps the zoomed photo covering the view: no empty space on any side. */
+private fun clampOffset(offset: Offset, scale: Float, width: Float, height: Float): Offset {
+    val minX = width - width * scale
+    val minY = height - height * scale
+    return Offset(
+        x = offset.x.coerceIn(minX, 0f),
+        y = offset.y.coerceIn(minY, 0f),
+    )
+}
+
+@Composable
+private fun WordLookupSheet(
+    state: WordLookupUiState,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            text = state.word,
+            style = MaterialTheme.typography.headlineSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        when (state) {
+            is WordLookupUiState.Loading -> Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp),
+                    strokeWidth = 2.dp,
+                )
+                Text(
+                    text = stringResource(R.string.dictionary_looking_up),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            is WordLookupUiState.Loaded -> when (val result = state.result) {
+                is LookupResult.Found -> {
+                    if (!result.matchedWord.equals(WordForms.normalize(state.word), ignoreCase = true)) {
+                        Text(
+                            text = stringResource(R.string.dictionary_base_form, result.matchedWord),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    result.senses.forEach { sense ->
+                        SenseRow(sense)
+                    }
+                }
+
+                LookupResult.NotFound -> Text(
+                    text = stringResource(R.string.dictionary_no_definition),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+
+                LookupResult.Unavailable -> Column(
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.dictionary_unavailable_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = stringResource(R.string.dictionary_unavailable_message),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SenseRow(sense: DictionarySense) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            text = sense.partOfSpeech,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        Text(
+            text = sense.definition,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        sense.example?.let { example ->
+            Text(
+                text = "“$example”",
+                style = MaterialTheme.typography.bodyMedium,
+                fontStyle = FontStyle.Italic,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -281,6 +601,7 @@ private fun PromptPanel(
 @Composable
 private fun WordsFoundPanel(
     wordCount: Int,
+    selectedCount: Int,
     onRetake: () -> Unit,
 ) {
     Row(
@@ -292,12 +613,20 @@ private fun WordsFoundPanel(
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = pluralStringResource(R.plurals.review_words_found, wordCount, wordCount),
+                text = if (selectedCount > 0) {
+                    pluralStringResource(
+                        R.plurals.review_selected_count,
+                        selectedCount,
+                        selectedCount,
+                    )
+                } else {
+                    pluralStringResource(R.plurals.review_words_found, wordCount, wordCount)
+                },
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onBackground,
             )
             Text(
-                text = stringResource(R.string.review_boxes_hint),
+                text = stringResource(R.string.review_select_hint),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

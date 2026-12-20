@@ -12,7 +12,11 @@ The app works fully offline.
 - Stage 2 (branch `step-2-camera`): Scan screen (CameraX preview, capture, gallery
   import, active book selector, camera permission), ML Kit text recognition, blur
   check, Review screen with a box around every detected word, unit tests.
-- Later stages: highlighted word detection, dictionary lookup and the book word list.
+- Stage 3 (branch `step-3-dictionary`): `build_dictionary.py`, read-only Room
+  dictionary database, offline lookup with lemma table and suffix fallback, Review
+  screen tap/drag selection, pinch-zoom and pan, meanings in a bottom sheet, unit
+  tests for the lookup logic.
+- Later stages: highlighted word detection and the book word list.
   See [PLAN.md](PLAN.md).
 
 ## Rules
@@ -42,7 +46,91 @@ Set `ANDROID_HOME` to your Android SDK folder, or create a local
 `local.properties` file with `sdk.dir=/path/to/Android/Sdk` (not committed).
 
 The offline dictionary file `app/src/main/assets/dictionary.db` is not in git
-(see `.gitignore`).
+(see `.gitignore`). Build it with the steps below.
+
+## Build the dictionary (`dictionary.db`)
+
+The app opens `app/src/main/assets/dictionary.db` as a separate, read-only Room
+database. You build that file yourself; it is not committed. Python 3 is needed
+only for the build script, not for the app.
+
+### Option A: WordNet (default)
+
+1. Install NLTK (in a virtual environment is fine):
+
+   ```bash
+   python3 -m venv .venv
+   source .venv/bin/activate
+   pip install nltk
+   ```
+
+2. Download the WordNet corpus (about 10 MB, one time):
+
+   ```bash
+   python -m nltk.downloader wordnet
+   ```
+
+   If the downloader has no network, download `wordnet.zip` from the NLTK
+   data page and unzip it into the NLTK data folder (`~/nltk_data/corpora/`).
+
+3. Build the database:
+
+   ```bash
+   python build_dictionary.py
+   ```
+
+   This writes `app/src/main/assets/dictionary.db` (about 200,000 senses) and
+   prints the number of entries and lemma links.
+
+### Option B: Wiktionary (`--wiktionary`)
+
+1. Download the English kaikki.org dump in JSONL format (one word per line):
+   `https://kaikki.org/dictionary/English/kaikki.org-dictionary-English.jsonl`
+   (large file, several GB).
+2. Build the database from it:
+
+   ```bash
+   python build_dictionary.py --wiktionary /path/to/kaikki.org-dictionary-English.jsonl
+   ```
+
+   Only `lang_code == "en"` records are used. Noun, verb, adjective and adverb
+   senses are kept in file order (most common first). Inflected forms from each
+   record's `forms` list go into the lemma table.
+
+### Database schema
+
+```sql
+CREATE TABLE entries (
+    id INTEGER PRIMARY KEY NOT NULL,
+    word TEXT NOT NULL,
+    pos TEXT NOT NULL,            -- noun, verb, adjective, adverb
+    definition TEXT NOT NULL,
+    example TEXT                  -- nullable
+);
+CREATE INDEX index_entries_word ON entries(word);
+CREATE TABLE lemmas (
+    form TEXT NOT NULL,           -- inflected form, e.g. "ran"
+    lemma TEXT NOT NULL,          -- base word, e.g. "run"
+    PRIMARY KEY (form, lemma)
+);
+CREATE INDEX index_lemmas_form ON lemmas(form);
+PRAGMA user_version = 1;
+```
+
+Senses are stored with increasing `id` in frequency order (most common first),
+so the app reads the top 3 with `ORDER BY id ASC LIMIT 3`. WordNet has no usage
+counts, so WordNet senses keep the WordNet sense order, grouped as noun, verb,
+adjective, adverb. `lemmas` comes from the WordNet exception files
+(`noun.exc`, `verb.exc`, `adj.exc`, `adv.exc`).
+
+The schema must match the Room entities in
+`app/src/main/java/com/pagewords/app/data/dictionary/` exactly (Room checks it
+when it opens the asset). If it does not match, the app shows "Dictionary not
+available" instead of crashing.
+
+After building, run `./gradlew assembleDebug` again so the new asset goes into
+the APK. If `dictionary.db` is missing, the app still works; tapping a word shows
+"Dictionary not available".
 
 ## Project layout
 
@@ -52,8 +140,11 @@ The offline dictionary file `app/src/main/assets/dictionary.db` is not in git
 - `app/src/main/java/com/pagewords/app/data/scan/`: image loading (EXIF, downsample), ML Kit wrapper, scan files, active-book store
 - `app/src/main/java/com/pagewords/app/ui/books/`: Books screen and ViewModel
 - `app/src/main/java/com/pagewords/app/ui/scan/`: Scan screen and ViewModel
-- `app/src/main/java/com/pagewords/app/ui/review/`: Review screen and ViewModel
+- `app/src/main/java/com/pagewords/app/data/dictionary/`: read-only Room dictionary database, repository, lookup and stemming logic
+- `app/src/main/java/com/pagewords/app/ui/review/`: Review screen (zoom, pan, tap/drag selection, meaning sheet) and ViewModel
 - `app/src/test/java/com/pagewords/app/scan/`: unit tests for blur score and coordinate mapping
+- `app/src/test/java/com/pagewords/app/dictionary/`: unit tests for word cleaning, suffix rules and lookup order
+- `build_dictionary.py`: builds `dictionary.db` from WordNet or kaikki.org Wiktionary
 - `app/src/main/java/com/pagewords/app/ui/theme/`: colors and theme
 - `app/src/main/java/com/pagewords/app/ui/`: app entry and navigation
 - `app/schemas/`: exported Room schemas
