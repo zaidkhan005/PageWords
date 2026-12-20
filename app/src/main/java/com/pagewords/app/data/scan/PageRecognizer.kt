@@ -11,11 +11,18 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-/** One word found by ML Kit. The box is in pixels of the upright, downsampled bitmap. */
+/**
+ * One word found by ML Kit. The box is in pixels of the upright, downsampled bitmap.
+ * [highlighted] and [underlined] come from the page photo after text recognition.
+ */
 data class DetectedWord(
     val text: String,
     val box: BoxF,
-)
+    val highlighted: Boolean = false,
+    val underlined: Boolean = false,
+) {
+    val marked: Boolean get() = highlighted || underlined
+}
 
 /** Wraps the bundled ML Kit text recognizer (Latin script, works offline). */
 class PageRecognizer(

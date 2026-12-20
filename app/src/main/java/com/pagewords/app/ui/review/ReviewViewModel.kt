@@ -15,11 +15,14 @@ import com.pagewords.app.data.dictionary.LookupResult
 import com.pagewords.app.data.dictionary.WordForms
 import com.pagewords.app.data.local.Book
 import com.pagewords.app.data.scan.ActiveBookStore
+import com.pagewords.app.data.scan.BitmapRegionReader
 import com.pagewords.app.data.scan.ContextBuilder
 import com.pagewords.app.data.scan.DetectedWord
 import com.pagewords.app.data.scan.ImageLoader
 import com.pagewords.app.data.scan.PageRecognizer
+import com.pagewords.app.data.scan.PaperEstimator
 import com.pagewords.app.scan.BlurDetector
+import com.pagewords.app.scan.MarkDetector
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -254,7 +257,22 @@ class ReviewViewModel(
             val blurScore = withContext(Dispatchers.Default) {
                 BlurDetector.computeBlurScore(bitmap)
             }
-            val words = recognizer.recognize(bitmap)
+            val recognized = recognizer.recognize(bitmap)
+            val words = withContext(Dispatchers.Default) {
+                val paper = PaperEstimator.estimate(bitmap)
+                val marks = MarkDetector.detect(
+                    boxes = recognized.map { it.box },
+                    reader = BitmapRegionReader(bitmap),
+                    paper = paper,
+                )
+                recognized.mapIndexed { index, word ->
+                    val mark = marks.getOrNull(index)
+                    word.copy(
+                        highlighted = mark?.highlighted ?: false,
+                        underlined = mark?.underlined ?: false,
+                    )
+                }
+            }
             ReviewUiState.Ready(
                 bitmap = bitmap,
                 words = words,
