@@ -58,6 +58,8 @@
     <string name="review_no_text_title">No text found</string>
     <string name="review_no_text_message">Make sure the whole page is in the frame and the text is clear.</string>
     <string name="review_select_hint">Tap a word for its meaning. Drag to select. Pinch to zoom.</string>
+    <string name="review_marks_found">Found %1$d highlighted and %2$d underlined. They are selected for you.</string>
+    <string name="review_marks_legend">Purple box = highlighted. Blue line = underlined.</string>
     <plurals name="review_words_found">
         <item quantity="one">%1$d word found</item>
         <item quantity="other">%1$d words found</item>
