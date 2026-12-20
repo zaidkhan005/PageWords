@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">PageWords</string>
+    <string name="navigate_back">Back</string>
 
     <!-- Books screen -->
     <string name="books_title">My Books</string>
     <string name="add_book">Add book</string>
+    <string name="scan_page">Scan page</string>
     <string name="books_empty_title">No books yet</string>
     <string name="books_empty_hint">Tap + to add a book you are reading.</string>
     <string name="books_long_press_hint">Tap and hold a book to rename or delete it.</string>
@@ -27,4 +29,37 @@
     <string name="dialog_delete_title">Delete book?</string>
     <string name="dialog_delete_message">Delete \"%1$s\"? All saved words in this book will also be deleted. This cannot be undone.</string>
     <string name="dialog_delete_confirm">Delete</string>
+
+    <!-- Scan screen -->
+    <string name="scan_title">Scan page</string>
+    <string name="scan_book_label">Book</string>
+    <string name="scan_select_book">Select book</string>
+    <string name="scan_no_book">No book selected</string>
+    <string name="scan_no_books_hint">No books yet. Add a book on the Books screen.</string>
+    <string name="scan_capture">Capture</string>
+    <string name="scan_import">Import from gallery</string>
+    <string name="scan_capture_failed">Could not take the photo. Try again.</string>
+    <string name="scan_import_failed">Could not open that photo. Try another one.</string>
+    <string name="camera_permission_title">Camera access needed</string>
+    <string name="camera_permission_message">Allow camera access to photograph a book page. You can also import a photo from your gallery.</string>
+    <string name="camera_permission_allow">Allow camera</string>
+    <string name="camera_permission_settings">Open settings</string>
+    <string name="camera_unavailable">Camera not available. Import a photo from the gallery instead.</string>
+
+    <!-- Review screen -->
+    <string name="review_title">Review</string>
+    <string name="review_loading">Reading the page…</string>
+    <string name="review_error">Could not read this photo.</string>
+    <string name="review_photo_description">Photographed page</string>
+    <string name="review_blur_title">Photo is blurry</string>
+    <string name="review_blur_message">Hold the phone still and try again in good light.</string>
+    <string name="review_retake">Retake</string>
+    <string name="review_use_anyway">Use this photo anyway</string>
+    <string name="review_no_text_title">No text found</string>
+    <string name="review_no_text_message">Make sure the whole page is in the frame and the text is clear.</string>
+    <string name="review_boxes_hint">The boxes mark the detected words.</string>
+    <plurals name="review_words_found">
+        <item quantity="one">%1$d word found</item>
+        <item quantity="other">%1$d words found</item>
+    </plurals>
 </resources>

@@ -10,6 +10,14 @@
         android:name="android.permission.INTERNET"
         tools:node="remove" />
 
+    <!-- Camera is used to photograph book pages. Photos stay on the device. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+
+    <!-- The app also works on devices without a camera (photos can be imported). -->
+    <uses-feature
+        android:name="android.hardware.camera.any"
+        android:required="false" />
+
     <application
         android:name=".PageWordsApplication"
         android:allowBackup="false"

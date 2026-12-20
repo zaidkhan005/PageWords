@@ -3,6 +3,8 @@ package com.pagewords.app
 import android.app.Application
 import com.pagewords.app.data.BookRepository
 import com.pagewords.app.data.local.PageWordsDatabase
+import com.pagewords.app.data.scan.ActiveBookStore
+import com.pagewords.app.data.scan.PageRecognizer
 
 class PageWordsApplication : Application() {
     private val database by lazy { PageWordsDatabase.getInstance(this) }
@@ -13,4 +15,8 @@ class PageWordsApplication : Application() {
             savedWordDao = database.savedWordDao(),
         )
     }
+
+    val activeBookStore: ActiveBookStore by lazy { ActiveBookStore(this) }
+
+    val pageRecognizer: PageRecognizer by lazy { PageRecognizer() }
 }

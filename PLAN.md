@@ -15,7 +15,8 @@ PageWords is an Android app for people who read physical books. The reader photo
 - **Single activity** (`MainActivity`) with Jetpack Compose and Navigation Compose.
 - **Books screen**: list of books, add a book, tap and hold a book to rename or delete it.
 - **Book screen** (later): word list of one book.
-- **Capture flow** (later): CameraX preview, take a photo, run ML Kit text recognition.
+- **Capture flow**: CameraX preview, take a photo or import from the gallery, run ML Kit
+  text recognition, blur check, review screen with a box around every detected word.
 - **Highlight/underline detection** (later): use text line positions to find underlined
   words, and page color/brightness to find highlighted words.
 - **Dictionary lookup** (later): read-only SQLite database in `assets/dictionary.db`.
@@ -47,19 +48,28 @@ Room schemas are exported to `app/schemas/` and committed to git.
 
 Each stage stops and gives the owner a list of things to test.
 
-1. **Stage 1 — Project + Books** (current): project setup, Gradle dependencies,
+1. **Stage 1 — Project + Books** (done): project setup, Gradle dependencies,
    Room database, repository, ViewModel, Books screen (list, create, long-press
    rename/delete with confirmation), edge-to-edge insets.
-2. **Stage 2 — Camera capture**: CameraX preview, take a page photo, confirm or retake.
-3. **Stage 3 — Text recognition + highlight/underline detection**: run ML Kit on the
-   photo, find marked words and their sentences.
+2. **Stage 2 — Camera capture + review v0** (done): Scan screen with CameraX preview,
+   capture button, active-book selector (remembers the last book), camera permission
+   handling, gallery import with the photo picker. ML Kit text recognition (bundled)
+   runs on the photo; EXIF rotation is applied and large photos are downsampled. Review
+   screen shows the photo with a box around every detected word. Blur check (variance
+   of Laplacian) and "No text found" each show a Retake prompt. Unit tests cover the
+   blur score and coordinate mapping. No highlight/underline detection yet.
+3. **Stage 3 — Highlight/underline detection**: use the ML Kit word boxes to find
+   marked words and their sentences.
 4. **Stage 4 — Offline dictionary**: add `dictionary.db`, look up words, show meaning
    and part of speech.
 5. **Stage 5 — Book word list**: save a found word to the current book, view saved
    words per book, optional page number.
 6. **Stage 6 — Review**: error states, polish, release build check.
 
-## Not in this stage
+## Not yet built
 
-- No book detail screen yet: tapping a book does nothing for now.
-- No camera, ML Kit or dictionary code yet. Those dependencies are added and ready.
+- No highlight/underline detection yet. Stage 2 draws a box around every word.
+- No saved words on the review screen yet (Stage 5).
+- No book detail screen, no dictionary lookup yet.
+- Tapping a book on the Books screen still does nothing. The Scan screen opens from
+  the "Scan page" button in the Books top bar.

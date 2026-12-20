@@ -81,4 +81,7 @@ dependencies {
 
     // ML Kit text recognition with the bundled model (works offline)
     implementation(libs.mlkit.text.recognition)
+
+    // Unit tests (JUnit 4)
+    testImplementation(libs.junit)
 }

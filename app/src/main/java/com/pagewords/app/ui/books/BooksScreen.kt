@@ -69,6 +69,7 @@ private enum class BookDialog { NONE, CREATE, ACTIONS, RENAME, DELETE }
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BooksScreen(
+    onScanClick: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: BooksViewModel = viewModel(factory = BooksViewModel.Factory),
 ) {
@@ -89,6 +90,17 @@ fun BooksScreen(
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.books_title)) },
+                actions = {
+                    TextButton(onClick = onScanClick) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_camera),
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.scan_page))
+                    }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,
                     titleContentColor = MaterialTheme.colorScheme.onBackground,
