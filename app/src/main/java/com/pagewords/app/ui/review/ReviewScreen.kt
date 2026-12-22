@@ -84,6 +84,8 @@ import com.pagewords.app.scan.ImageGeometry
 import kotlinx.coroutines.launch
 
 private val WordBoxColor = Color(0xFFFFB300)
+private val HighlightMarkColor = Color(0xFF8E24AA)
+private val UnderlineMarkColor = Color(0xFF1E88E5)
 private const val MIN_SCALE = 1f
 private const val MAX_SCALE = 5f
 private val TouchPadding = 12.dp
@@ -267,7 +269,12 @@ private fun ReviewContent(
     val imageBitmap = remember(state.bitmap) { state.bitmap.asImageBitmap() }
 
     // Selection, zoom, pan and the save dialog survive rotation and process death.
-    var selectedIndices by rememberSaveable { mutableStateOf(IntArray(0)) }
+    // Highlighted and underlined words start selected; the reader can change that.
+    var selectedIndices by rememberSaveable {
+        mutableStateOf(
+            state.words.indices.filter { state.words[it].marked }.toIntArray(),
+        )
+    }
     var scale by rememberSaveable { mutableFloatStateOf(1f) }
     var offsetX by rememberSaveable { mutableFloatStateOf(0f) }
     var offsetY by rememberSaveable { mutableFloatStateOf(0f) }
@@ -414,6 +421,8 @@ private fun ReviewContent(
                 Canvas(modifier = Modifier.matchParentSize()) {
                     val strokeWidth = 2.dp.toPx()
                     val selectedStrokeWidth = 3.dp.toPx()
+                    val markStrokeWidth = 2.dp.toPx()
+                    val markGap = 3.dp.toPx()
                     words.forEachIndexed { index, word ->
                         val viewBox = ImageGeometry.mapBoxToView(
                             box = word.box,
@@ -424,6 +433,27 @@ private fun ReviewContent(
                         )
                         val topLeft = Offset(viewBox.left, viewBox.top)
                         val boxSize = Size(viewBox.width, viewBox.height)
+                        // Detected marks: a purple box for highlight, a blue line for underline.
+                        if (word.highlighted) {
+                            drawRect(
+                                color = HighlightMarkColor,
+                                topLeft = Offset(viewBox.left - markGap, viewBox.top - markGap),
+                                size = Size(
+                                    viewBox.width + 2 * markGap,
+                                    viewBox.height + 2 * markGap,
+                                ),
+                                style = Stroke(width = markStrokeWidth),
+                            )
+                        }
+                        if (word.underlined) {
+                            val lineY = viewBox.bottom + markGap
+                            drawLine(
+                                color = UnderlineMarkColor,
+                                start = Offset(viewBox.left - markGap, lineY),
+                                end = Offset(viewBox.right + markGap, lineY),
+                                strokeWidth = markStrokeWidth,
+                            )
+                        }
                         if (index in selectedIndices) {
                             drawRect(
                                 color = WordBoxColor.copy(alpha = 0.35f),
@@ -468,6 +498,8 @@ private fun ReviewContent(
 
             else -> WordsFoundPanel(
                 wordCount = state.words.size,
+                highlightedCount = state.words.count { it.highlighted },
+                underlinedCount = state.words.count { it.underlined },
                 selectedCount = selectedIndices.size,
                 activeBookName = activeBookName,
                 isSaving = isSaving,
@@ -695,7 +727,7 @@ private fun SenseRow(sense: DictionarySense) {
         )
         sense.example?.let { example ->
             Text(
-                text = "“$example”",
+                text = "\u201c$example\u201d",
                 style = MaterialTheme.typography.bodyMedium,
                 fontStyle = FontStyle.Italic,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -762,6 +794,8 @@ private fun PromptPanel(
 @Composable
 private fun WordsFoundPanel(
     wordCount: Int,
+    highlightedCount: Int,
+    underlinedCount: Int,
     selectedCount: Int,
     activeBookName: String?,
     isSaving: Boolean,
@@ -798,6 +832,22 @@ private fun WordsFoundPanel(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (highlightedCount + underlinedCount > 0) {
+                    Text(
+                        text = stringResource(
+                            R.string.review_marks_found,
+                            highlightedCount,
+                            underlinedCount,
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = stringResource(R.string.review_marks_legend),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
             TextButton(onClick = onRetake) {
                 Text(stringResource(R.string.review_retake))
