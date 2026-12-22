@@ -727,7 +727,7 @@ private fun SenseRow(sense: DictionarySense) {
         )
         sense.example?.let { example ->
             Text(
-                text = "\u201c$example\u201d",
+                text = "“$example”",
                 style = MaterialTheme.typography.bodyMedium,
                 fontStyle = FontStyle.Italic,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
