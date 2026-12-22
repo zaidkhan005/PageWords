@@ -21,9 +21,13 @@ The app works fully offline.
   number, conflict handling), per-book word list (search, delete with undo, sort by
   date or A-Z), CSV and plain text export shared with the share sheet, Review state
   kept across process death, About & licenses screen with WordNet attribution.
-- Later: highlighted/underlined word detection (see [PLAN.md](PLAN.md)).
+- Stage 6 (branch `step-6-highlights`, done): highlighted and underlined word detection on
+  the Review screen. Pure Kotlin detector with unit tests; detected words start
+  selected and get a purple box (highlight) or blue line (underline) on the photo.
+  Debug and release builds pass, all 47 unit tests pass, and lint has 0 errors.
+  Threshold tuning on real photos is still open.
 
-GitHub repository (private): https://github.com/zaidkhan005/PageWords
+GitHub repository (public): https://github.com/zaidkhan005/PageWords
 
 ## Rules
 
@@ -47,6 +51,10 @@ Needs JDK 17 and Android SDK platform 35 with build-tools 35.0.0.
 ```
 
 The debug APK is at `app/build/outputs/apk/debug/app-debug.apk`.
+
+For the release build check, run `./gradlew assembleRelease`. It writes an
+unsigned APK at `app/build/outputs/apk/release/app-release-unsigned.apk`. The
+merged manifest must not contain INTERNET or ACCESS_NETWORK_STATE.
 
 Set `ANDROID_HOME` to your Android SDK folder, or create a local
 `local.properties` file with `sdk.dir=/path/to/Android/Sdk` (not committed).
@@ -147,6 +155,11 @@ the APK. If `dictionary.db` is missing, the app still works; tapping a word show
 - Words that are not in the dictionary are saved with no meaning (shown as
   "No definition found"). If a word is already in the book, the app lists it and
   offers to update its context sentence and page number instead.
+- Highlighted and underlined words on the page are found after text recognition.
+  Highlights use page color (chroma compared with the paper color); underlines use
+  a dark horizontal line just below the word box. Detected words start selected on
+  the Review screen. A purple outline marks a highlight and a blue line marks an
+  underline. Tap or drag to change the selection before saving.
 - Tap a book on the Books screen to open its word list. Search by word, meaning or
   context; sort by date or A-Z; delete a word and undo.
 - **Export** in the word list top bar writes `cacheDir/exports/<book>_words.csv` or
@@ -166,7 +179,7 @@ photos are ignored in `.gitignore`.
 
 - `app/src/main/java/com/pagewords/app/data/local/`: Room entities, DAOs, database
 - `app/src/main/java/com/pagewords/app/data/`: repository
-- `app/src/main/java/com/pagewords/app/scan/`: pure Kotlin blur check and coordinate mapping
+- `app/src/main/java/com/pagewords/app/scan/`: pure Kotlin blur check, coordinate mapping, paper color and highlight/underline detector
 - `app/src/main/java/com/pagewords/app/data/scan/`: image loading (EXIF, downsample), ML Kit wrapper, scan files, active-book store
 - `app/src/main/java/com/pagewords/app/ui/books/`: Books screen and ViewModel
 - `app/src/main/java/com/pagewords/app/ui/scan/`: Scan screen and ViewModel
@@ -175,7 +188,7 @@ photos are ignored in `.gitignore`.
 - `app/src/main/java/com/pagewords/app/ui/review/`: Review screen (zoom, pan, tap/drag selection, meaning sheet, save to book) and ViewModel
 - `app/src/main/java/com/pagewords/app/ui/words/`: per-book word list (search, sort, delete with undo, export)
 - `app/src/main/java/com/pagewords/app/ui/about/`: About & licenses screen, license texts
-- `app/src/test/java/com/pagewords/app/scan/`: unit tests for blur score and coordinate mapping
+- `app/src/test/java/com/pagewords/app/scan/`: unit tests for blur score, coordinate mapping and mark detection
 - `app/src/test/java/com/pagewords/app/dictionary/`: unit tests for word cleaning, suffix rules and lookup order
 - `build_dictionary.py`: builds `dictionary.db` from WordNet or kaikki.org Wiktionary
 - `app/src/main/java/com/pagewords/app/ui/theme/`: colors and theme
