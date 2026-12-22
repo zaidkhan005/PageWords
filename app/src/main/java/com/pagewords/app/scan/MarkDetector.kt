@@ -40,9 +40,10 @@ data class WordMark(
  */
 object MarkDetector {
 
-    // Underline band, as a fraction of the word height, around the bottom of the box.
-    private const val UNDERLINE_BAND_TOP = 0.10f
-    private const val UNDERLINE_BAND_BOTTOM = 0.50f
+    // Underline band: start just below the word box and extend downward. Starting below
+    // the box avoids counting the bottom strokes of letters as an underline.
+    private const val UNDERLINE_BAND_TOP = 0.00f
+    private const val UNDERLINE_BAND_BOTTOM = 0.60f
     private const val UNDERLINE_DARK_FRACTION = 0.60f
     private const val UNDERLINE_MAX_THICKNESS = 0.25f
 
@@ -95,24 +96,24 @@ object MarkDetector {
         reader.read(left, top, right, bottom, pixels)
         val dark = darkLimit(paper)
         val maxThickness = max(1, ceil(wordHeight * UNDERLINE_MAX_THICKNESS).toInt())
-        val neededDark = regionWidth * UNDERLINE_DARK_FRACTION
+        val neededColumns = (regionWidth * UNDERLINE_DARK_FRACTION).toInt()
 
-        var run = 0
-        var bestRun = 0
-        for (row in 0 until regionHeight) {
-            val rowStart = row * regionWidth
-            var darkCount = 0
-            for (column in 0 until regionWidth) {
-                if (luminanceOf(pixels[rowStart + column]) < dark) darkCount++
+        // An underline is a thin horizontal stroke. Count columns that contain a thin
+        // vertical run of dark pixels (1..maxThickness pixels tall). Thick blocks,
+        // such as text descenders or shadows, do not count, which avoids false marks.
+        // This also tolerates a slightly slanted line, since each column is checked
+        // on its own.
+        var coveredColumns = 0
+        for (column in 0 until regionWidth) {
+            var columnDark = 0
+            for (row in 0 until regionHeight) {
+                if (luminanceOf(pixels[row * regionWidth + column]) < dark) {
+                    columnDark++
+                }
             }
-            if (darkCount >= neededDark) {
-                run++
-                if (run > bestRun) bestRun = run
-            } else {
-                run = 0
-            }
+            if (columnDark in 1..maxThickness) coveredColumns++
         }
-        return bestRun in 1..maxThickness
+        return coveredColumns >= neededColumns
     }
 
     private fun isHighlighted(box: BoxF, reader: PixelRegionReader, paper: PaperStats): Boolean {

@@ -3,11 +3,14 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <!--
-        PageWords is 100% offline. It must never request the INTERNET permission.
-        This line removes it even if a library declares it.
+        PageWords is 100% offline. It must never request network permissions.
+        These lines remove them even if a library declares them.
     -->
     <uses-permission
         android:name="android.permission.INTERNET"
+        tools:node="remove" />
+    <uses-permission
+        android:name="android.permission.ACCESS_NETWORK_STATE"
         tools:node="remove" />
 
     <!-- Camera is used to photograph book pages. Photos stay on the device. -->
