@@ -75,19 +75,19 @@ Each stage stops and gives the owner a list of things to test.
    saved; existing words offer a context update. Word list per book (search, delete
    with undo, sort by date or A-Z). CSV and text export to the cache dir, shared
    through a FileProvider. Review state kept across process death. About & licenses
-   screen with open-source licenses and WordNet attribution. Private GitHub repo
-   `PageWords` created. Highlight/underline detection is still not built: selected
-   words are all words the reader taps or drags over.
-5. **Stage 6 — Highlight and underline detection** (started, branch `step-6-highlights`):
+   screen with open-source licenses and WordNet attribution. GitHub repo
+   `PageWords` created (now public).
+5. **Stage 6 — Highlight and underline detection** (done, branch `step-6-highlights`):
    pure Kotlin `MarkDetector` and `PaperStats` find highlighted and underlined words
    on the Review screen from the page pixels. Detected words start selected, marked
    with a purple outline (highlight) or blue line (underline), and can still be
-   changed by tap or drag. Unit tests cover the detector. Polish and release build
-   check are still open.
+   changed by tap or drag. Unit tests cover the detector. Polish is done: the
+   manifest removes ACCESS_NETWORK_STATE as well as INTERNET, and the docs match
+   the public repo. Debug and release builds, all 47 unit tests and lint pass.
 
 ## Not yet built
 
 - Threshold tuning for highlight/underline detection after tests on real photos.
-- Stage 6 polish and release build check.
+- Release signing: the release APK is unsigned until a keystore is added.
 - No home-screen widget, no cloud sync (by rule: fully offline).
 - `dictionary.db` is not in git; see README to build it.

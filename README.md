@@ -21,11 +21,13 @@ The app works fully offline.
   number, conflict handling), per-book word list (search, delete with undo, sort by
   date or A-Z), CSV and plain text export shared with the share sheet, Review state
   kept across process death, About & licenses screen with WordNet attribution.
-- Stage 6 (branch `step-6-highlights`): highlighted and underlined word detection on
+- Stage 6 (branch `step-6-highlights`, done): highlighted and underlined word detection on
   the Review screen. Pure Kotlin detector with unit tests; detected words start
   selected and get a purple box (highlight) or blue line (underline) on the photo.
+  Debug and release builds pass, all 47 unit tests pass, and lint has 0 errors.
+  Threshold tuning on real photos is still open.
 
-GitHub repository (private): https://github.com/zaidkhan005/PageWords
+GitHub repository (public): https://github.com/zaidkhan005/PageWords
 
 ## Rules
 
@@ -49,6 +51,10 @@ Needs JDK 17 and Android SDK platform 35 with build-tools 35.0.0.
 ```
 
 The debug APK is at `app/build/outputs/apk/debug/app-debug.apk`.
+
+For the release build check, run `./gradlew assembleRelease`. It writes an
+unsigned APK at `app/build/outputs/apk/release/app-release-unsigned.apk`. The
+merged manifest must not contain INTERNET or ACCESS_NETWORK_STATE.
 
 Set `ANDROID_HOME` to your Android SDK folder, or create a local
 `local.properties` file with `sdk.dir=/path/to/Android/Sdk` (not committed).
